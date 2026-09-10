@@ -1,0 +1,53 @@
+# Prerequisites
+*.d
+
+# Compiled Object files
+*.slo
+*.lo
+*.o
+*.obj
+
+# Precompiled Headers
+*.gch
+*.pch
+
+# Compiled Dynamic libraries
+*.so
+*.dylib
+*.dll
+
+# Fortran module files
+*.mod
+*.smod
+
+# Compiled Static libraries
+*.lai
+*.la
+*.a
+*.lib
+
+# Executables
+*.exe
+*.out
+*.app
+
+# Python
+__pycache__
+
+# temporary upstream STL clone (vendored subset lives in /msvc-stl)
+/STL/
+
+# d2x project files
+.xlings
+.vscode
+.zed
+llm.config.xlings
+media
+.cache/
+# d2x 学习进度与判定侧信道
+.d2x/state.json
+.d2x/result.ndjson
+
+# mcpp 构建产物
+target/
+compile_commands.json

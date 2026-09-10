@@ -1,0 +1,20 @@
+# CLion local project settings
+.idea/
+
+# CMake generated build directories
+/build/
+/cmake-build-*/
+
+# Embedded build products
+*.elf
+*.hex
+*.bin
+*.map
+*.lst
+*.o
+*.d
+*.su
+
+# Operating system metadata
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,51 @@
+<view class="page">
+  <view class="panel" wx:if="{{loading}}">
+    <view class="empty">正在读取事故详情...</view>
+  </view>
+
+  <view class="panel" wx:elif="{{error}}">
+    <view class="title error">读取失败</view>
+    <view class="empty">{{error}}</view>
+  </view>
+
+  <view wx:else>
+    <view class="hero">
+      <view class="kicker">SOS ALERT</view>
+      <view class="title">头盔摔倒求助</view>
+      <view class="subtitle">请尽快联系佩戴者并确认安全状态。</view>
+    </view>
+
+    <view class="panel">
+      <view class="section-title">事故信息</view>
+      <view class="row">
+        <text>发生时间</text>
+        <view>{{event.time}}</view>
+      </view>
+      <view class="row">
+        <text>告警原因</text>
+        <view>{{event.reason || '头盔摔倒求助'}}</view>
+      </view>
+      <view class="row">
+        <text>设备名称</text>
+        <view>{{event.deviceName || '智能头盔'}}</view>
+      </view>
+      <view class="row">
+        <text>最后 RSSI</text>
+        <view>{{event.rssi === null || event.rssi === undefined ? '--' : event.rssi + ' dBm'}}</view>
+      </view>
+      <view class="row">
+        <text>事故编号</text>
+        <view>{{event.id}}</view>
+      </view>
+    </view>
+
+    <view class="panel">
+      <view class="section-title">位置</view>
+      <view wx:if="{{event.location}}">
+        <view class="location">{{event.location.latitude}}, {{event.location.longitude}}</view>
+        <button class="primary" bindtap="copyLocation">复制经纬度</button>
+      </view>
+      <view class="empty" wx:else>没有获取到位置。请联系佩戴者确认情况。</view>
+    </view>
+  </view>
+</view>

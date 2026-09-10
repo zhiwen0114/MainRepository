@@ -1,0 +1,28 @@
+// d2mcpp: https://github.com/mcpp-community/d2mcpp
+// license: Apache-2.0
+// reference solution for: src/<std>/tests/NN-topic/K.cpp
+//
+// 用途: 仅给 CI 与维护者参考使用，不是教程入口。
+// 教程练习入口: src/<std>/tests/NN-topic/K.cpp
+//
+
+import std;
+import d2x;
+
+int main() {
+
+    // 1.<已修复>: 说明保持与练习一致,但代码为正确版本
+    double a = 1.1;
+
+    d2x::check_eq(a, 1.1, "a == 1.1");
+
+    // 2.<已填空>
+    int b = a;
+    (void)b; // 用 (void) 抑制未使用告警,不要留下会触发 warning 的代码
+
+    d2x::check_eq(b, 1, "b == 1");
+
+    // 注意: 参考答案中删除 d2x::wait(),且所有检查点均通过
+
+    return 0;
+}

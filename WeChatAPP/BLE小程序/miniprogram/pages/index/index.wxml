@@ -1,0 +1,133 @@
+<view class="page">
+  <view class="header">
+    <view>
+      <view class="kicker">比赛演示版</view>
+      <view class="title">智能头盔 BLE 监测</view>
+      <view class="desc">连接头盔后监听 0x1C 求救指令、RSSI 弱信号和断连位置。</view>
+    </view>
+    <view class="status {{connected ? 'ok' : ''}}">{{connected ? '已连接' : '未连接'}}</view>
+  </view>
+
+  <view class="panel sos-panel">
+    <view class="section-title">SOS 求救</view>
+    <view class="sos-status">{{sosStatus}}</view>
+    <view class="sos-tip">头盔发送单字节 0x1C 后，记录位置并向紧急联系人发送订阅消息。</view>
+    <button class="secondary" bindtap="clearSosStatus">复位显示状态</button>
+  </view>
+
+  <view class="panel">
+    <view class="section-title">紧急联系人订阅</view>
+    <view class="contact-status">{{contactStatus}}</view>
+    <view class="help">用接收求救消息的微信双开账号打开小程序，点击下方按钮。每次授权通常只可接收 1 次订阅消息。</view>
+    <button class="primary" bindtap="subscribeAsContact">订阅 1 次 SOS 消息并设为紧急联系人</button>
+  </view>
+
+  <view class="panel metric-panel">
+    <view class="metric">
+      <view class="metric-label">RSSI</view>
+      <view class="metric-value {{weakAlarmOn ? 'danger' : ''}}">{{latestRssi === null ? '--' : latestRssi}}<text>dBm</text></view>
+    </view>
+    <view class="metric">
+      <view class="metric-label">阈值</view>
+      <view class="metric-value">{{settings.rssiThreshold}}<text>dBm</text></view>
+    </view>
+    <view class="metric">
+      <view class="metric-label">弱信号计数</view>
+      <view class="metric-value">{{weakCount}}<text>/3</text></view>
+    </view>
+  </view>
+
+  <view class="toolbar">
+    <button class="primary" bindtap="initBluetooth" disabled="{{adapterReady}}">初始化蓝牙</button>
+    <button class="primary" bindtap="startScan" loading="{{discovering}}" disabled="{{!adapterReady || connected}}">搜索设备</button>
+    <button class="secondary" bindtap="stopScan" disabled="{{!discovering}}">停止搜索</button>
+    <button class="danger" bindtap="disconnectDevice" disabled="{{!connected}}">断开</button>
+  </view>
+
+  <view class="panel key-panel">
+    <view class="record-head">
+      <view class="section-title">关键记录</view>
+      <button class="small" bindtap="clearRecords">清空</button>
+    </view>
+    <view class="empty" wx:if="{{!keyRecords.length}}">SOS 求救和蓝牙断开记录会优先显示在这里。</view>
+    <view class="key-record {{item.type}}" wx:for="{{keyRecords}}" wx:key="id">
+      <view class="key-title">{{item.title}}</view>
+      <view class="key-detail">{{item.detail}}</view>
+      <view class="record-meta">
+        {{item.time}}
+        <text wx:if="{{item.rssi !== undefined}}"> · RSSI {{item.rssi}} dBm</text>
+      </view>
+      <view class="record-location" wx:if="{{item.location}}">
+        {{item.location.latitude}}, {{item.location.longitude}}
+      </view>
+    </view>
+  </view>
+
+  <view class="panel" wx:if="{{connectedDevice}}">
+    <view class="section-title">当前连接</view>
+    <view class="line-item">
+      <text>设备</text>
+      <view>{{connectedDevice.name}}</view>
+    </view>
+    <view class="line-item">
+      <text>Service</text>
+      <view>{{serviceId}}</view>
+    </view>
+    <view class="line-item">
+      <text>Notify</text>
+      <view>{{notifyId}}</view>
+    </view>
+    <view class="line-item">
+      <text>Write</text>
+      <view>{{writeId}}</view>
+    </view>
+    <view class="line-item">
+      <text>最新数据</text>
+      <view>{{latestHex}}</view>
+    </view>
+  </view>
+
+  <view class="panel">
+    <view class="section-title">RSSI 设置</view>
+    <view class="setting-row">
+      <text>弱信号阈值</text>
+      <input type="text" placeholder="-80" value="{{settingsDraft.rssiThreshold}}" bindinput="onThresholdInput" />
+    </view>
+    <button class="primary" bindtap="saveSettings">保存阈值</button>
+    <button class="secondary" bindtap="stopWeakAlarm">停止提示音</button>
+  </view>
+
+  <view class="panel" wx:if="{{!connected}}">
+    <view class="section-title">附近设备</view>
+    <view class="empty" wx:if="{{!deviceList.length}}">搜索后会显示附近 BLE 设备，HelmetG4 会固定置顶。</view>
+    <view class="device" wx:for="{{deviceList}}" wx:key="deviceId" data-id="{{item.deviceId}}" bindtap="connectDevice">
+      <view>
+        <view class="device-name">
+          {{item.name}}
+          <text class="target-tag" wx:if="{{item.name === 'HelmetG4'}}">目标</text>
+        </view>
+        <view class="device-id">{{item.deviceId}}</view>
+      </view>
+      <view class="rssi">{{item.RSSI}} dBm</view>
+    </view>
+  </view>
+
+  <view class="panel">
+    <view class="record-head">
+      <view class="section-title">运行日志</view>
+      <button class="small" bindtap="clearRecords">清空</button>
+    </view>
+    <view class="empty" wx:if="{{!records.length}}">搜索、连接、数据、弱信号等事件会记录在这里。</view>
+    <view class="record {{item.type}}" wx:for="{{records}}" wx:key="id">
+      <view class="record-title">{{item.title}}</view>
+      <view class="record-detail">{{item.detail}}</view>
+      <view class="record-meta">
+        {{item.time}}
+        <text wx:if="{{item.rssi !== undefined}}"> · RSSI {{item.rssi}} dBm</text>
+      </view>
+      <view class="record-location" wx:if="{{item.location}}">
+        {{item.location.latitude}}, {{item.location.longitude}}
+      </view>
+    </view>
+  </view>
+</view>

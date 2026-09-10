@@ -1,0 +1,192 @@
+---
+Language: Cpp
+# 基于 LLVM 风格，在此基础上覆盖各项配置
+BasedOnStyle: LLVM
+
+# ===================== 缩进 =====================
+
+# 每级缩进宽度（单位：空格数）
+IndentWidth: 4
+
+# Tab 字符的显示宽度
+TabWidth: 4
+
+# 使用真实 Tab 字符缩进，而非空格
+UseTab: Always
+
+# 续行（如函数参数换行、初始化列表等）的额外缩进宽度
+ContinuationIndentWidth: 4
+
+# 访问修饰符（public/private/protected）相对于 class 的缩进偏移
+# -4 表示向左偏移 4 格，与类体同级
+AccessModifierOffset: -4
+
+# switch 里的 case 标签是否缩进
+# true:  case 比 switch 多一级缩进
+# false: case 与 switch 同级
+IndentCaseLabels: true
+
+# namespace 内部是否缩进
+# All:  内部全部缩进
+# None: 内部不缩进
+NamespaceIndentation: All
+
+# ===================== 大括号风格 =====================
+
+# 使用自定义大括号换行规则（配合下方 BraceWrapping 使用）
+BreakBeforeBraces: Allman
+BraceWrapping:
+  # case 标签后的大括号换行
+  AfterCaseLabel: true
+  # class 定义后的大括号换行
+  AfterClass: true
+  # if/for/while 等控制语句后的大括号换行
+  AfterControlStatement: true
+  # enum 定义后的大括号换行
+  AfterEnum: true
+  # 函数定义后的大括号换行
+  AfterFunction: true
+  # namespace 后的大括号换行
+  AfterNamespace: true
+  # struct 定义后的大括号换行
+  AfterStruct: true
+  # union 定义后的大括号换行
+  AfterUnion: true
+  # extern "C" 块后的大括号换行
+  AfterExternBlock: true
+  # catch 前的大括号是否换行（false = } catch { 同行）
+  BeforeCatch: false
+  # else 前的大括号是否换行（false = } else { 同行）
+  BeforeElse: false
+  # lambda 体前的大括号是否换行
+  BeforeLambdaBody: true
+  # do-while 的 while 前是否换行
+  BeforeWhile: false
+  # 大括号本身是否再缩进一级（通常 false）
+  IndentBraces: false
+  # 空函数体是否拆成两行
+  SplitEmptyFunction: true
+  # 空 struct/class 体是否拆成两行
+  SplitEmptyRecord: true
+  # 空 namespace 是否拆成两行
+  SplitEmptyNamespace: true
+
+# ===================== 每行长度 =====================
+
+# 单行最大字符数，超过会自动折行；0 表示不限制
+ColumnLimit: 120
+
+# 函数实参换行后尽量一行一个，不要把多个参数塞回一行
+BinPackArguments: false
+
+# 函数形参换行后尽量一行一个
+BinPackParameters: false
+
+# 不要把所有参数一股脑挪到下一行
+AllowAllArgumentsOnNextLine: false
+
+# 尽量保留第一个参数在首行，后续参数再换行
+PenaltyBreakBeforeFirstCallParameter: 1000
+
+# ===================== 对齐 =====================
+
+# 连续赋值语句的 = 号是否对齐
+# int x        = 1;
+# int longName = 2;
+AlignConsecutiveAssignments: true
+
+# 连续变量声明的名称是否对齐
+# int    x;
+# float  y;
+AlignConsecutiveDeclarations: false
+
+# 行尾注释是否对齐
+# int x = 1;    // 注释
+# int longName; // 注释
+AlignTrailingComments: true
+
+# 二元运算符换行时操作数是否对齐
+AlignOperands: true
+
+# 函数调用/声明换行后参数与左括号后的首个参数对齐
+AlignAfterOpenBracket: Align
+
+# 连续 #define 宏的值是否对齐
+AlignConsecutiveMacros: true
+
+# ===================== 空格 =====================
+
+# 括号内侧是否加空格（false = (x)，true = ( x )）
+SpacesInParentheses: false
+
+# if/for/while 条件括号内侧是否加空格
+SpacesInConditionalStatement: false
+
+# 空括号内是否加空格（false = ()，true = ( )）
+SpaceInEmptyParentheses: false
+
+# C 风格强制转换括号内是否加空格（false = (int)x，true = ( int )x）
+SpacesInCStyleCastParentheses: false
+
+# C 风格强制转换后是否加空格（false = (int)x，true = (int) x）
+SpaceAfterCStyleCast: false
+
+# 模板尖括号内侧是否加空格（false = vector<int>，true = vector< int >）
+SpacesInAngles: false
+
+# template 关键字后是否加空格（false = template<typename T>）
+SpaceAfterTemplateKeyword: false
+
+# 范围 for 循环冒号前是否加空格（false = for(auto x:vec)）
+SpaceBeforeRangeBasedForLoopColon: false
+
+# ===================== 模板 =====================
+
+# 模板声明是否总是单独一行
+# Yes: template<typename T> 单独占一行，函数声明在下一行
+AlwaysBreakTemplateDeclarations: Yes
+
+# ===================== 构造函数初始化列表 =====================
+
+# 初始化列表的冒号位置
+# AfterColon: 冒号留在上一行末尾，初始化项从下一行开始
+BreakConstructorInitializers: AfterColon
+
+# 是否在逗号前换行（false = 逗号在行尾）
+BreakConstructorInitializersBeforeComma: false
+
+# 初始化列表是否要么全在一行，要么每个一行
+ConstructorInitializerAllOnOneLineOrOnePerLine: false
+
+# ===================== #include 排序 =====================
+
+# 是否对 #include 排序
+SortIncludes: true
+
+# include 分组优先级，Priority 越小越靠前
+# 1: 系统头文件 <xxx>
+# 2: 本地头文件 "xxx"
+# 3: 其他
+IncludeCategories:
+  - Regex: '^<.*'
+    Priority: 1
+  - Regex: '^".*'
+    Priority: 2
+  - Regex: '.*'
+    Priority: 3
+
+# 用于识别"主头文件"的正则（主头文件会排在其他本地头文件之前）
+IncludeIsMainRegex: '([-_](test|unittest))?$'
+
+# ===================== 其他 =====================
+
+# 最多保留的连续空行数
+MaxEmptyLinesToKeep: 2
+
+# 文件末尾自动插入换行符
+InsertNewlineAtEOF: true
+
+# 自定义宏块的起止标记（不使用则留空）
+MacroBlockBegin: ''
+MacroBlockEnd: ''
+...

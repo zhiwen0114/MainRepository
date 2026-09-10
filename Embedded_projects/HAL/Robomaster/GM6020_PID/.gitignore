@@ -1,0 +1,18 @@
+# CMake and compiler output
+/build/
+/cmake-build-*/
+
+# IDE-local state
+/.idea/
+/.vscode/
+/.settings/
+/.vs/
+
+# Editor and OS noise
+*.user
+*.suo
+*.swp
+*~
+Thumbs.db
+.DS_Store
+

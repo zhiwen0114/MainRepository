@@ -1,0 +1,24 @@
+--cpu Cortex-M3
+"simpleuartrx_1214\startup_stm32f103xb.o"
+"simpleuartrx_1214\main.o"
+"simpleuartrx_1214\gpio.o"
+"simpleuartrx_1214\usart.o"
+"simpleuartrx_1214\stm32f1xx_it.o"
+"simpleuartrx_1214\stm32f1xx_hal_msp.o"
+"simpleuartrx_1214\stm32f1xx_hal_gpio_ex.o"
+"simpleuartrx_1214\stm32f1xx_hal_uart.o"
+"simpleuartrx_1214\stm32f1xx_hal.o"
+"simpleuartrx_1214\stm32f1xx_hal_rcc.o"
+"simpleuartrx_1214\stm32f1xx_hal_rcc_ex.o"
+"simpleuartrx_1214\stm32f1xx_hal_gpio.o"
+"simpleuartrx_1214\stm32f1xx_hal_dma.o"
+"simpleuartrx_1214\stm32f1xx_hal_cortex.o"
+"simpleuartrx_1214\stm32f1xx_hal_pwr.o"
+"simpleuartrx_1214\stm32f1xx_hal_flash.o"
+"simpleuartrx_1214\stm32f1xx_hal_flash_ex.o"
+"simpleuartrx_1214\stm32f1xx_hal_exti.o"
+"simpleuartrx_1214\system_stm32f1xx.o"
+--strict --scatter "SimpleUARTrx_1214\SimpleUARTrx_1214.sct"
+--summary_stderr --info summarysizes --map --load_addr_map_info --xref --callgraph --symbols
+--info sizes --info totals --info unused --info veneers
+--list "SimpleUARTrx_1214.map" -o SimpleUARTrx_1214\SimpleUARTrx_1214.axf

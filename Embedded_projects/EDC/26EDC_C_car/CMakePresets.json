@@ -1,0 +1,55 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 24,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "debug",
+      "displayName": "car MSPM0G3507 Debug (Ninja)",
+      "generator": "Ninja",
+      "binaryDir": "D:/EmbeddedBuild/26EDC_C_car/debug",
+      "toolchainFile": "${sourceDir}/cmake/arm-none-eabi-gcc.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "MSPM0_SUPPORT_ROOT": "${sourceDir}/third_party/mspm0-support",
+        "OPENOCD_EXECUTABLE": "D:/OpenOCD-20260121-0.12.0/bin/openocd.exe",
+        "OPENOCD_CONFIG": "D:/Mycodes/DevConfigs/OpenOCD/Daplink_mspm0g3507.cfg"
+      }
+    },
+    {
+      "name": "release",
+      "displayName": "car MSPM0G3507 Release (Ninja)",
+      "generator": "Ninja",
+      "binaryDir": "D:/EmbeddedBuild/26EDC_C_car/release",
+      "toolchainFile": "${sourceDir}/cmake/arm-none-eabi-gcc.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "MSPM0_SUPPORT_ROOT": "${sourceDir}/third_party/mspm0-support",
+        "OPENOCD_EXECUTABLE": "D:/OpenOCD-20260121-0.12.0/bin/openocd.exe",
+        "OPENOCD_CONFIG": "D:/Mycodes/DevConfigs/OpenOCD/Daplink_mspm0g3507.cfg"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "debug",
+      "configurePreset": "debug"
+    },
+    {
+      "name": "release",
+      "configurePreset": "release"
+    },
+    {
+      "name": "flash-debug",
+      "configurePreset": "debug",
+      "targets": [
+        "flash"
+      ]
+    }
+  ]
+}

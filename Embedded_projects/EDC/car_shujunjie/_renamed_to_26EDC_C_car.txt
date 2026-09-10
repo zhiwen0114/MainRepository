@@ -1,0 +1,2 @@
+This project directory was renamed to D:\Mycodes\Embedded_projects\EDC\26EDC_C_car.
+This placeholder only exists so shells can start with a valid working directory.

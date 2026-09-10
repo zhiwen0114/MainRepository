@@ -1,0 +1,49 @@
+# ===== 构建产物 / 编译缓存 =====
+build/
+Debug/
+Release/
+Output/
+target/
+*.o
+*.d
+*.elf
+*.map
+*.lst
+*.bin
+*.hex
+*.axf
+
+# C++20 modules 编译缓存
+gcm.cache/
+*.gcm
+
+# CMake
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+
+# ===== Python =====
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.ipynb_checkpoints/
+
+# ===== IDE / 编辑器 =====
+.idea/
+.vs/
+.vscode/
+*.user
+*.suo
+
+# 但保留工程自身的 vcpkg/编辑器配置中手工维护的文件
+!DevConfigs/**
+
+# ===== 系统与临时文件 =====
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.tmp
+*.log

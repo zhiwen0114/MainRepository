@@ -1,0 +1,12 @@
+{
+    "version": "0.1.1",
+    "buildtools": "mcpp run -q -p d2x/buildtools --",
+    "lang": "zh",
+    "llm": {
+        "api_key": "",
+        "api_url": "https://api.deepseek.com/v1",
+        "model": "deepseek-chat",
+        "system_prompt": ""
+    },
+    "ui_backend": "tui"
+}

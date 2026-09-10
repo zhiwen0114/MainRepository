@@ -1,0 +1,48 @@
+{
+  "bundles": [
+    {
+      "name": "cmake",
+      "version": "4.0.1+st.3"
+    },
+    {
+      "name": "ninja",
+      "version": "1.13.1+st.1"
+    },
+    {
+      "name": "gnu-tools-for-stm32",
+      "version": "14.3.1+st.2"
+    },
+    {
+      "name": "st-arm-clang-hybrid",
+      "version": "19.1.6+st.3"
+    },
+    {
+      "name": "st-arm-clang",
+      "version": "19.1.6+st.10"
+    },
+    {
+      "name": "st-arm-clang-19_1_6-description",
+      "version": "0.0.5+st.1"
+    },
+    {
+      "name": "st-arm-clang-hybrid-19_1_6-description",
+      "version": "0.0.6+st.1"
+    },
+    {
+      "name": "st-arm-clangd",
+      "version": "^19.1.2+st.3"
+    },
+    {
+      "name": "programmer",
+      "version": "2.21.0"
+    },
+    {
+      "name": "stlink-gdbserver",
+      "version": "7.12.0+st.2"
+    },
+    {
+      "name": "gnu-gdb-for-stm32",
+      "version": "14.3.1+st.2"
+    }
+  ]
+}

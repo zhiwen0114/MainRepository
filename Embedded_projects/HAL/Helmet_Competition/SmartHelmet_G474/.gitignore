@@ -1,0 +1,33 @@
+# 本文件用于让 Git 只跟踪工程源码和配置，忽略可重新生成的中间产物。
+# 这样以后每一步功能修改都可以单独提交，回退时不会被 build 缓存干扰。
+
+# CMake / 编译输出目录
+build/
+cmake-build-*/
+
+# JetBrains CLion / STM32CubeIDE 等 IDE 的本地索引和个人配置
+.idea/
+.vscode/
+.vs/
+
+# ARM GCC / STM32 常见编译产物
+*.elf
+*.hex
+*.bin
+*.map
+*.list
+*.lst
+*.o
+*.obj
+*.a
+*.d
+
+# CMake 生成的临时文件
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+
+# 系统临时文件
+Thumbs.db
+.DS_Store

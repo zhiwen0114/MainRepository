@@ -1,0 +1,23 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "STM32 OpenOCD (DAPLink)",
+            "cwd": "${workspaceFolder}",
+            "request": "launch",
+            "type": "cortex-debug",
+            "preLaunchTask": "CMake: Configure + Build Release",
+            "executable": "${command:cmake.launchTargetPath}",
+            "device": "STM32F103C8",
+            "gdbPath": "D:/arm-gnu-toolchain/bin/arm-none-eabi-gdb.exe",
+            "servertype": "openocd",
+            "configFiles": [
+                "D:\\Mycodes\\DevConfigs\\OpenOCD\\Daplink.cfg"
+            ],
+            "postLaunchCommands": [
+                "monitor reset halt"
+            ],
+            "rtos": "auto"
+        }
+    ]
+}

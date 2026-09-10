@@ -1,0 +1,385 @@
+#include "helmet_app.h"
+
+#include "bsp_lsm6dso.h"
+#include "gpio.h"
+#include "imu_service.h"
+
+#include <math.h>
+#include <stdbool.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
+/*
+ * 头盔应用层。
+ *
+ * 这一层不关心寄存器，不关心 I2C 怎么读，只关心“头盔现在处在什么状态”：
+ *   - 左转头灯亮
+ *   - 右转头灯亮
+ *   - 姿势不正，两灯全亮
+ *   - 自由落体，跌倒灯亮
+ *
+ * 设计上它是整个工程里最接近“人能看懂的业务逻辑”的一层。
+ */
+
+/*
+ * 三态转头判断阈值：
+ *   +45° 以上认为明显向左
+ *   -45° 以下认为明显向右
+ *   ±15° 内认为回到正中
+ *
+ * 之所以做成“45/15”双阈值，是为了避免灯在正中附近来回抖动。
+ */
+#define YAW_LEFT_ON_DEG              45.0f
+#define YAW_RIGHT_ON_DEG             (-45.0f)
+#define YAW_CENTER_OFF_DEG           15.0f
+
+/* 水平扭头角累计的上限，防止零漂持续累积到离谱。 */
+#define YAW_ANGLE_LIMIT_DEG          95.0f
+
+/* 小于这个角速度就认为几乎静止。 */
+#define YAW_STILL_RATE_DPS           3.0f
+
+/* 只有在正中并且静止一段时间后，才允许把 yaw 角慢慢拉回 0。 */
+#define YAW_CENTER_ZERO_DELAY_MS     250U
+
+/* 左右灯切换时短暂留一个空窗，进一步抑制闪烁。 */
+#define YAW_SWITCH_BLANK_MS          120U
+
+/* 姿势不正阈值：超过这个前后角度就亮双灯。 */
+#define POSTURE_PITCH_ON_DEG         25.0f
+#define POSTURE_PITCH_OFF_DEG        12.0f
+
+/* 上电时，静止采样多少次陀螺仪来做零偏校准。 */
+#define GYRO_BIAS_SAMPLE_COUNT       50U
+#define GYRO_BIAS_SAMPLE_DELAY_MS    20U
+
+typedef enum {
+  TURN_NONE = 0,
+  TURN_LEFT,
+  TURN_RIGHT
+} TurnState;
+
+static UART_HandleTypeDef *app_uart = NULL;
+static bool imu_ready = false;
+static bool posture_bad = false;
+static volatile bool free_fall_detected = false;
+static TurnState turn_state = TURN_NONE;
+static uint32_t last_sample_ms = 0;
+static uint32_t yaw_still_ms = 0;
+static uint32_t switch_blank_until_ms = 0;
+static float yaw_angle_deg = 0.0f;
+static float last_yaw_rate_dps = 0.0f;
+static uint8_t tx_buffer[512];
+
+/* 最薄的一层串口封装，避免到处写 HAL_UART_Transmit。 */
+static void UartPrint(const char *text)
+{
+  HAL_UART_Transmit(app_uart, (uint8_t *)text, strlen(text), 100);
+}
+
+static void UartPrintf(const char *fmt, ...)
+{
+  va_list args;
+  int len;
+
+  va_start(args, fmt);
+  len = vsnprintf((char *)tx_buffer, sizeof(tx_buffer), fmt, args);
+  va_end(args);
+
+  if (len > 0)
+  {
+    if (len >= (int)sizeof(tx_buffer))
+    {
+      len = sizeof(tx_buffer) - 1;
+    }
+    HAL_UART_Transmit(app_uart, tx_buffer, len, 100);
+  }
+}
+
+/*
+ * 限幅工具函数。
+ * 用在 yaw 角累计上，防止积分一直漂移。
+ */
+static float ClampFloat(float value, float min_value, float max_value)
+{
+  if (value < min_value)
+  {
+    return min_value;
+  }
+
+  if (value > max_value)
+  {
+    return max_value;
+  }
+
+  return value;
+}
+
+/* 重置 yaw 追踪器。 */
+static void ResetYawTracker(void)
+{
+  yaw_angle_deg = 0.0f;
+  last_yaw_rate_dps = 0.0f;
+  yaw_still_ms = 0U;
+  switch_blank_until_ms = 0U;
+}
+
+/*
+ * 积分更新水平扭头角。
+ *
+ * 这里不是在追求“绝对航向”，而是在追踪“相对正前方的短时水平偏转”。
+ * 这正符合你现在的转头灯需求。
+ */
+static void UpdateYawAngle(float yaw_rate_dps, uint32_t elapsed_ms)
+{
+  float dt_s = (float)elapsed_ms / 1000.0f;
+
+  /*
+   * 正号约定：
+   * 这里默认 gyro Y 正方向对应“向左扭头”。
+   * 如果你实测发现方向相反，只改这一行的加减号即可。
+   */
+  yaw_angle_deg += 0.5f * (last_yaw_rate_dps + yaw_rate_dps) * dt_s;
+  yaw_angle_deg = ClampFloat(yaw_angle_deg, -YAW_ANGLE_LIMIT_DEG, YAW_ANGLE_LIMIT_DEG);
+  last_yaw_rate_dps = yaw_rate_dps;
+
+  if (fabsf(yaw_rate_dps) < YAW_STILL_RATE_DPS)
+  {
+    yaw_still_ms += elapsed_ms;
+  }
+  else
+  {
+    yaw_still_ms = 0U;
+  }
+
+  /*
+   * 只有在已经回到正中附近、并且静止一小段时间后，才慢慢把角度往 0 拉。
+   * 这样可以压住长期漂移，又不会在慢动作时把有效角度吃掉。
+   */
+  if (turn_state == TURN_NONE &&
+      fabsf(yaw_angle_deg) < YAW_CENTER_OFF_DEG &&
+      yaw_still_ms >= YAW_CENTER_ZERO_DELAY_MS)
+  {
+    yaw_angle_deg *= 0.70f;
+    if (fabsf(yaw_angle_deg) < 0.5f)
+    {
+      yaw_angle_deg = 0.0f;
+      last_yaw_rate_dps = 0.0f;
+    }
+  }
+}
+
+/*
+ * 三态转头机：
+ *   TURN_NONE   -> 中间态
+ *   TURN_LEFT   -> 左灯亮
+ *   TURN_RIGHT  -> 右灯亮
+ *
+ * 规则：
+ *   - 超过 +45° 才进入左灯
+ *   - 超过 -45° 才进入右灯
+ *   - 回到 ±15° 内才退回中间态
+ *   - 中间态之后再允许切换到另一边
+ */
+static void UpdateTurnSignal(uint32_t now_ms)
+{
+  if (turn_state == TURN_LEFT)
+  {
+    if (yaw_angle_deg <= YAW_CENTER_OFF_DEG)
+    {
+      turn_state = TURN_NONE;
+      switch_blank_until_ms = now_ms + YAW_SWITCH_BLANK_MS;
+    }
+    return;
+  }
+
+  if (turn_state == TURN_RIGHT)
+  {
+    if (yaw_angle_deg >= -YAW_CENTER_OFF_DEG)
+    {
+      turn_state = TURN_NONE;
+      switch_blank_until_ms = now_ms + YAW_SWITCH_BLANK_MS;
+    }
+    return;
+  }
+
+  if (now_ms < switch_blank_until_ms)
+  {
+    return;
+  }
+
+  if (yaw_angle_deg >= YAW_LEFT_ON_DEG)
+  {
+    turn_state = TURN_LEFT;
+  }
+  else if (yaw_angle_deg <= YAW_RIGHT_ON_DEG)
+  {
+    turn_state = TURN_RIGHT;
+  }
+}
+
+/* 姿势不正检测：只看前后俯仰，不管左右歪。 */
+static void UpdatePosture(float pitch_fwd_deg)
+{
+  if (fabsf(pitch_fwd_deg) > POSTURE_PITCH_ON_DEG)
+  {
+    posture_bad = true;
+  }
+  else if (fabsf(pitch_fwd_deg) < POSTURE_PITCH_OFF_DEG)
+  {
+    posture_bad = false;
+  }
+}
+
+/*
+ * 把最终状态映射到 GPIO。
+ *
+ * 优先级：
+ *   1. 自由落体 -> 跌倒灯
+ *   2. 姿势不正 -> 双灯
+ *   3. 左/右转头 -> 对应单灯
+ */
+static void UpdateLeds(void)
+{
+  GPIO_PinState left = GPIO_PIN_RESET;
+  GPIO_PinState right = GPIO_PIN_RESET;
+
+  if (posture_bad)
+  {
+    left = GPIO_PIN_SET;
+    right = GPIO_PIN_SET;
+  }
+  else if (turn_state == TURN_LEFT)
+  {
+    left = GPIO_PIN_SET;
+  }
+  else if (turn_state == TURN_RIGHT)
+  {
+    right = GPIO_PIN_SET;
+  }
+
+  HAL_GPIO_WritePin(LED_LEFT_GPIO_Port, LED_LEFT_Pin, left);
+  HAL_GPIO_WritePin(LED_RIGHT_GPIO_Port, LED_RIGHT_Pin, right);
+
+  if (free_fall_detected)
+  {
+    HAL_GPIO_WritePin(LED_FALL_GPIO_Port, LED_FALL_Pin, GPIO_PIN_SET);
+  }
+}
+
+/* 串口打印当前姿态，主要用于调试坐标、阈值和状态切换。 */
+static void PrintPose(const Lsm6dsoSample *sample, const ImuPose *pose)
+{
+  UartPrintf("mounted_acc(g) X_right=%.3f Y_up=%.3f Z_back=%.3f\r\n"
+             "mounted_gyro(dps) X=%.1f Y_yaw=%.1f Z=%.1f\r\n"
+             "pose pitch_fwd=%.1f roll_right=%.1f yaw_rate=%.1f yaw_angle=%.1f still=%lu posture=%d turn=%d\r\n\r\n",
+             sample->acc_g.x, sample->acc_g.y, sample->acc_g.z,
+             sample->gyro_dps.x, sample->gyro_dps.y, sample->gyro_dps.z,
+             pose->pitch_fwd_deg, pose->roll_right_deg, pose->yaw_rate_dps,
+             yaw_angle_deg, (unsigned long)yaw_still_ms,
+             posture_bad ? 1 : 0, (int)turn_state);
+}
+
+void HelmetApp_Init(I2C_HandleTypeDef *hi2c, UART_HandleTypeDef *huart)
+{
+  uint8_t who_am_i = 0;
+  float gyro_y_bias = 0.0f;
+
+  app_uart = huart;
+  UartPrint("BOOT UART TEST 115200 8N1\r\n");
+
+  imu_ready = LSM6DSO_Init(hi2c, &who_am_i);
+  if (!imu_ready)
+  {
+    UartPrintf("LSM6DSO ERROR, WHO_AM_I=0x%02X\r\n", who_am_i);
+    HAL_GPIO_WritePin(LED_LEFT_GPIO_Port, LED_LEFT_Pin, GPIO_PIN_SET);
+    HAL_GPIO_WritePin(LED_RIGHT_GPIO_Port, LED_RIGHT_Pin, GPIO_PIN_SET);
+    return;
+  }
+
+  if (!LSM6DSO_ConfigFreeFall())
+  {
+    UartPrint("LSM6DSO free-fall config failed\r\n");
+  }
+  else
+  {
+    UartPrint("LSM6DSO free-fall INT2 enabled\r\n");
+  }
+
+  HAL_GPIO_WritePin(LED_FALL_GPIO_Port, LED_FALL_Pin, GPIO_PIN_RESET);
+
+  UartPrint("Keep helmet still and face forward, calibrating gyro Y...\r\n");
+  ImuService_Reset();
+  imu_ready = ImuService_CalibrateGyroY(GYRO_BIAS_SAMPLE_COUNT,
+                                        GYRO_BIAS_SAMPLE_DELAY_MS,
+                                        &gyro_y_bias);
+  turn_state = TURN_NONE;
+  posture_bad = false;
+  ResetYawTracker();
+  last_sample_ms = HAL_GetTick();
+  UartPrintf("LSM6DSO %s, WHO_AM_I=0x%02X gyro_y_bias=%.2f dps\r\n",
+             imu_ready ? "OK" : "GYRO_CAL_ERROR", who_am_i, gyro_y_bias);
+}
+
+void HelmetApp_Task(void)
+{
+  uint32_t now_ms;
+  uint32_t elapsed_ms;
+  Lsm6dsoSample sample;
+  ImuPose pose;
+  bool ff_flag = false;
+
+  if (!imu_ready)
+  {
+    return;
+  }
+
+  now_ms = HAL_GetTick();
+  if (now_ms - last_sample_ms < IMU_SAMPLE_PERIOD_MS)
+  {
+    return;
+  }
+
+  elapsed_ms = now_ms - last_sample_ms;
+  last_sample_ms = now_ms;
+
+  if (!LSM6DSO_ReadSample(&sample))
+  {
+    UartPrint("LSM6DSO read failed\r\n");
+    return;
+  }
+
+  /*
+   * 兜底检查 free-fall 标志：
+   * 1) EXTI 中断触发时，回调里会直接点亮 LED_FALL
+   * 2) 这里再轮询一次寄存器，避免某些接线/中断边沿问题导致漏触发
+   */
+  if (LSM6DSO_ReadFreeFallFlag(&ff_flag) && ff_flag)
+  {
+    free_fall_detected = true;
+    HAL_GPIO_WritePin(LED_FALL_GPIO_Port, LED_FALL_Pin, GPIO_PIN_SET);
+  }
+
+  ImuService_Update(&sample, elapsed_ms, &pose);
+  UpdateYawAngle(pose.yaw_rate_dps, elapsed_ms);
+  UpdateTurnSignal(now_ms);
+  UpdatePosture(pose.pitch_fwd_deg);
+  UpdateLeds();
+  PrintPose(&sample, &pose);
+}
+
+/*
+ * STM32 HAL 的 GPIO 外部中断回调。
+ *
+ * 当 LSM6DSO 的 INT2 引脚接到 PE3 并触发 EXTI3 时，
+ * HAL 会回调到这里。我们在这里第一时间把跌倒灯拉高。
+ */
+void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
+{
+  if (GPIO_Pin == LSM6DSO_INT2_Pin)
+  {
+    free_fall_detected = true;
+    HAL_GPIO_WritePin(LED_FALL_GPIO_Port, LED_FALL_Pin, GPIO_PIN_SET);
+  }
+}

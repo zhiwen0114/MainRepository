@@ -1,0 +1,14 @@
+#ifndef HELMET_APP_H
+#define HELMET_APP_H
+
+#include "stm32f4xx_hal.h"
+
+/*
+ * 头盔应用层对外接口：
+ *   HelmetApp_Init() : 完成传感器、串口、初始状态配置
+ *   HelmetApp_Task() : 放在主循环里反复调用，负责持续更新各个业务状态
+ */
+void HelmetApp_Init(I2C_HandleTypeDef *hi2c, UART_HandleTypeDef *huart);
+void HelmetApp_Task(void);
+
+#endif /* HELMET_APP_H */

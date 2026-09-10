@@ -1,0 +1,10 @@
+/cmake-build-*/
+/.idea/
+*.user
+*.log
+
+/Debug/*
+!/Debug/ti_msp_dl_config.c
+!/Debug/ti_msp_dl_config.h
+
+# CMake/Ninja output is kept outside the source tree by CMakePresets.json.
